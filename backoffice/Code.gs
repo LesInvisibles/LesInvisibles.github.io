@@ -77,6 +77,15 @@ function doPost(e) {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (!p.action || !p.row || !p.token) return page_('Les Invisibles', 'Service privé de réception et de modération.');
+  const action = p.action === 'accepter' ? 'ACCEPTER' : p.action === 'refuser' ? 'REFUSER' : '';
+  if (!action || !/^\\d+$/.test(String(p.row))) return page_('Lien invalide', 'Ce lien ne peut pas être utilisé.');
+  // Important : GET affiche une confirmation seulement. Les scanners de liens des messageries
+  // ne peuvent donc pas accepter/refuser automatiquement une demande.
+  const html = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirmer la décision</title><body style="font:16px Arial;background:#090909;color:#eee9df;padding:32px;max-width:680px;margin:10vh auto"><h1 style="color:#c5a66a">Confirmer : '+action+'</h1><p>Cette action sera enregistrée dans le tableau privé. Elle ne publiera aucun contenu sur le site.</p><form method="post"><input type="hidden" name="action" value="'+action.toLowerCase()+'"><input type="hidden" name="row" value="'+esc_(p.row)+'"><input type="hidden" name="token" value="'+esc_(p.token)+'"><button style="padding:12px 22px" type="submit">Confirmer '+action+'</button></form></body></html>';
+  return HtmlService.createHtmlOutput(html);
+}
+
+function processAction_(p) {
   const rowNo = Number(p.row);
   if (!Number.isInteger(rowNo) || rowNo < 2) return page_('Lien invalide', 'Ce lien ne peut pas être utilisé.');
   const action = p.action === 'accepter' ? 'ACCEPTÉ — À publier manuellement si souhaité' : p.action === 'refuser' ? 'REFUSÉ' : '';
@@ -91,14 +100,12 @@ function doGet(e) {
   if (!stored || stored !== digest_(String(p.token)) || Date.now() > expires.getTime() || status !== 'EN ATTENTE') {
     return page_('Lien expiré ou déjà utilisé', 'Aucune modification n’a été effectuée.');
   }
-  sh.getRange(rowNo,13).setValue(action);
-  sh.getRange(rowNo,14,1,2).clearContent();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    if (String(sh.getRange(rowNo,13).getValue()) !== 'EN ATTENTE') return page_('Déjà traité', 'Cette demande a déjà été traitée.');
+    sh.getRange(rowNo,13).setValue(action);
+    sh.getRange(rowNo,14,1,2).clearContent();
+  } finally { lock.releaseLock(); }
   return page_('Décision enregistrée', action + '. Aucune publication automatique n’a été effectuée.');
-}
-
-function clean_(v) { return String(v || '').replace(/[\\u0000-\\u001F\\u007F]/g,' ').trim(); }
-function digest_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s).map(b => ('0'+(b&255).toString(16)).slice(-2)).join(''); }
-function esc_(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function page_(title, msg) {
-  return HtmlService.createHtmlOutput('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc_(title)+'</title><body style="font:16px Arial;background:#090909;color:#eee9df;padding:32px;max-width:680px;margin:10vh auto"><h1 style="color:#c5a66a">'+esc_(title)+'</h1><p>'+esc_(msg)+'</p></body></html>');
 }
