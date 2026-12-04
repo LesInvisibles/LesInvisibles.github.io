@@ -3,6 +3,8 @@
 ## État actuel
 Ce dossier contient une base de code à installer. **Le service n'est pas encore déployé, relié au site ni activé.** Les formulaires publics restent en attente. Ne partagez pas le lien de déploiement tant que les tests ne sont pas terminés.
 
+Le fichier `Code.gs` a été corrigé dans le dépôt : le POST de confirmation appelle maintenant le traitement de modération, les contrôles du jeton et du statut sont effectués sous verrou, les champs sont bornés/nettoyés et les sorties HTML sont échappées. Ces corrections sont enregistrées dans GitHub, mais elles ne sont pas encore copiées dans un projet Apps Script ni testées en conditions réelles. Toute modification du script impose ensuite de créer une nouvelle version du déploiement Apps Script.
+
 ## Ce que fait le script
 - crée une feuille Google privée pour les demandes ;
 - envoie un courriel de notification au compte Google propriétaire ;
