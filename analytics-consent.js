@@ -43,6 +43,8 @@
   let choice = null;
   try { choice = localStorage.getItem(consentKey); } catch (_) {}
   if (choice === 'accepted') { loadAnalytics(); return; }
+  // Aucun accord actif : ne conserver aucun ancien cookie Analytics sur ce domaine.
+  removeAnalyticsCookies();
   if (choice === 'refused') return;
 
   const style = document.createElement('style');
