@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   const measurementId = 'G-JWXVDE6PPQ';
+  // Mode de vérification : n'envoie aucune mesure Analytics pour cette visite.
+  if (new URLSearchParams(window.location.search).has('sans-stats')) return;
   const consentKey = 'lesinvisibles-analytics-consent';
 
   const removeAnalyticsCookies = () => {
