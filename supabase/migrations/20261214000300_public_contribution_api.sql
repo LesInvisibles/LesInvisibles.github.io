@@ -1,4 +1,19 @@
 -- Les Invisibles — API publique minimale et contrôlée
+-- Le motif libre du baromètre est facultatif et reste privé (jamais exposé par les RPC). 
+alter table public.citizen_contributions
+  drop constraint if exists citizen_contributions_payload_check;
+alter table public.citizen_contributions
+  add constraint citizen_contributions_payload_check check (
+    (contribution_type = 'barometer'
+      and response is not null
+      and char_length(response) between 1 and 300
+      and (message is null or char_length(message) <= 1000))
+    or
+    (contribution_type = 'idea'
+      and message is not null
+      and char_length(message) between 10 and 5000
+      and response is null)
+  );
 -- À exécuter dans Supabase SQL Editor après les migrations précédentes.
 
 -- Les visiteurs ne peuvent écrire que les champs du formulaire.
