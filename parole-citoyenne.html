@@ -45,7 +45,7 @@ document.getElementById('barometer').insertAdjacentHTML('beforeend','<p id="baro
 document.getElementById('idea').insertAdjacentHTML('beforeend','<p id="ideaStatus" class="muted" role="status"></p>');
 document.getElementById('barometer').addEventListener('submit',async e=>{
  e.preventDefault(); if(!db){status('barometer','Raccordement Supabase en attente de la clé publique. Aucun envoi effectué.');return;}
- const {error}=await db.from('citizen_contributions').insert({contribution_type:'barometer',topic:'Priorité citoyenne',response:document.getElementById('priority').value,message:null});
+ const {error}=await db.from('citizen_contributions').insert({contribution_type:'barometer',topic:'Priorité citoyenne',response:document.getElementById('priority').value,message:document.getElementById('reason').value.trim()||null});
  if(error){status('barometer','Échec de l’enregistrement. Réessayez plus tard.');return;}
  document.getElementById('barometer').reset();status('barometer','Réponse enregistrée en attente de modération. Merci !');loadCounts();
 });
