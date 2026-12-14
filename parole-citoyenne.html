@@ -19,34 +19,63 @@ footer{border-top:1px solid var(--line);padding:28px;text-align:center;color:var
 <p class="lead">Une question, une priorité, une contradiction ou une idée ? Cette page ouvre un espace d'expression autour des 18 propositions. La parole ne se confisque pas : elle se confronte, se documente et se discute.</p>
 <div class="rule"></div>
 <div class="grid">
-<section class="card"><div class="tag">01 — BAROMÈTRE D'EXPRESSION</div><h2>Quelle priorité vous paraît la plus urgente ?</h2><p class="muted">Cette consultation est ouverte à titre exploratoire. Elle n'est ni un sondage représentatif ni un résultat électoral. Aucun compteur public n'est affiché : les réponses sont envoyées volontairement par e-mail.</p>
+<section class="card"><div class="tag">01 — BAROMÈTRE D'EXPRESSION</div><h2>Quelle priorité vous paraît la plus urgente ?</h2><p class="muted">Cette consultation est exploratoire et non représentative. Les réponses sont enregistrées en attente de modération ; seules les réponses approuvées sont comptabilisées.</p>
 <form id="barometer"><label for="priority">Votre priorité</label><select id="priority" required><option value="">Choisir un thème</option><option>Pouvoir d'achat, salaires et monnaie (P08)</option><option>Éducation, orientation et jeunesse (P06/P15)</option><option>Santé, urgences et hôpital (P17)</option><option>Agriculture et souveraineté alimentaire (P16)</option><option>Sécurité, police et justice (P02)</option><option>Retraites et parcours de vie (P07)</option><option>Institutions et VIe République (P10)</option><option>Énergie, industrie et recherche (P03/P11)</option><option>Environnement, eau et forêts (P04/P05)</option><option>Défense et souveraineté stratégique (P18)</option><option>Autre priorité</option></select>
 <label for="reason">Pourquoi cette priorité ? (facultatif)</label><textarea id="reason" placeholder="Quelques mots suffisent…"></textarea><p><button class="primary" type="submit">Transmettre ma réponse</button></p></form></section>
-<section class="card"><div class="tag">02 — BOÎTE À IDÉES</div><h2>Votre proposition compte</h2><p class="muted">Décrivez une idée, une amélioration ou un désaccord. Évitez de transmettre des données personnelles sensibles. Votre application de messagerie s'ouvrira avec un message prérempli : vous gardez la main sur l'envoi.</p>
+<section class="card"><div class="tag">02 — BOÎTE À IDÉES</div><h2>Votre proposition compte</h2><p class="muted">Décrivez une idée, une amélioration ou un désaccord. Évitez les données personnelles sensibles. Votre contribution restera privée jusqu’à sa validation.</p>
 <form id="idea"><label for="subject">Sujet</label><input id="subject" required maxlength="120" placeholder="Ex. : faciliter l'accès aux soins"><label for="ideaText">Votre contribution</label><textarea id="ideaText" required maxlength="4000" placeholder="Votre idée, les personnes concernées, les effets attendus…"></textarea><p><button class="primary" type="submit">Envoyer ma contribution</button></p></form></section>
 </div>
 <div class="rule"></div><section class="card"><div class="tag">03 — ASSISTANT DU PROGRAMME</div><h2>Une question sur les propositions ?</h2><p class="muted">Assistant automatisé fondé sur les textes publiés sur ce site. Il oriente vers les fiches du programme ; il ne remplace pas une réponse humaine et ne prétend pas connaître les éléments absents des documents.</p>
 <div class="quick"><button type="button" data-q="Quelles sont les 18 propositions ?">Les 18 propositions</button><button type="button" data-q="Que proposez-vous pour l'éducation ?">Éducation</button><button type="button" data-q="Que proposez-vous pour l'agriculture ?">Agriculture</button><button type="button" data-q="Comment est financé le programme ?">Budget</button><button type="button" data-q="Qu'est-ce que la VIe République ?">VIe République</button></div>
 <label for="question">Votre question</label><input id="question" placeholder="Ex. : comment fonctionne le baromètre ?"><p><button class="primary" id="ask" type="button">Poser ma question</button></p><div id="answer" aria-live="polite">Choisissez une question ci-dessus ou écrivez la vôtre.</div></section>
-<p class="muted">Transparence : cette version n'enregistre pas les réponses sur un serveur, ne calcule pas de statistiques et ne transmet rien automatiquement. Les formulaires préparent un e-mail vers <a href="mailto:lesinvisiblescontact@gmail.com">lesinvisiblescontact@gmail.com</a> ; l'utilisateur doit confirmer lui-même l'envoi dans sa messagerie. Les contributions pourront être examinées et modérées avant toute publication.</p>
+<p class="muted">Transparence : les réponses sont stockées dans Supabase avec un statut en attente. Elles ne sont pas consultables par les visiteurs et ne sont jamais publiées automatiquement. Seules les contributions approuvées sont affichées. Ne transmettez aucune donnée personnelle sensible.</p>
 </main><footer>LES INVISIBLES — TRANSMISSION CITOYENNE<br><br><a href="index.html">Retour à l'accueil</a> · <a href="confidentialite.html">Confidentialité</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
 <script>
-const recipient='lesinvisiblescontact@gmail.com';
-function mail(subject,body){location.href='mailto:'+recipient+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body)}
-document.getElementById('barometer').addEventListener('submit',e=>{e.preventDefault();mail('Parole citoyenne — baromètre exploratoire','Priorité choisie : '+document.getElementById('priority').value+'\n\nPourquoi : '+document.getElementById('reason').value+'\n\nEnvoyé volontairement depuis le site Les Invisibles.')});
-document.getElementById('idea').addEventListener('submit',e=>{e.preventDefault();mail('Contribution citoyenne — '+document.getElementById('subject').value,document.getElementById('ideaText').value+'\n\nEnvoyé volontairement depuis le site Les Invisibles.')});
+const cfg=window.LES_INVISIBLES_SUPABASE||{};
+const ready=!!(window.supabase&&cfg.url&&cfg.anonKey&&cfg.anonKey!=='REMPLACER_PAR_LA_CLE_PUBLIQUE_SUPABASE');
+const db=ready?window.supabase.createClient(cfg.url,cfg.anonKey):null;
+function status(id,msg){const e=document.getElementById(id+'Status');if(e)e.textContent=msg;}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+document.getElementById('barometer').insertAdjacentHTML('beforeend','<p id="barometerStatus" class="muted" role="status"></p>');
+document.getElementById('idea').insertAdjacentHTML('beforeend','<p id="ideaStatus" class="muted" role="status"></p>');
+document.getElementById('barometer').addEventListener('submit',async e=>{
+ e.preventDefault(); if(!db){status('barometer','Raccordement Supabase en attente de la clé publique. Aucun envoi effectué.');return;}
+ const {error}=await db.from('citizen_contributions').insert({contribution_type:'barometer',topic:'Priorité citoyenne',response:document.getElementById('priority').value,message:null});
+ if(error){status('barometer','Échec de l’enregistrement. Réessayez plus tard.');return;}
+ document.getElementById('barometer').reset();status('barometer','Réponse enregistrée en attente de modération. Merci !');loadCounts();
+});
+document.getElementById('idea').addEventListener('submit',async e=>{
+ e.preventDefault(); if(!db){status('idea','Raccordement Supabase en attente de la clé publique. Aucun envoi effectué.');return;}
+ const topic=document.getElementById('subject').value.trim(), message=document.getElementById('ideaText').value.trim();
+ if(message.length<10){status('idea','Votre texte doit contenir au moins 10 caractères.');return;}
+ const {error}=await db.from('citizen_contributions').insert({contribution_type:'idea',topic,response:null,message});
+ if(error){status('idea','Échec de l’enregistrement. Réessayez plus tard.');return;}
+ document.getElementById('idea').reset();status('idea','Idée enregistrée en attente de modération. Merci !');
+});
+async function loadCounts(){const el=document.getElementById('barometerResults');if(!db){el.textContent='En attente du raccordement Supabase.';return;}
+ const {data,error}=await db.rpc('get_public_barometer_counts');if(error||!data){el.textContent='Résultats momentanément indisponibles.';return;}
+ if(!data.length){el.textContent='Aucune réponse validée pour le moment.';return;}
+ const totals={};data.forEach(x=>totals[x.response]=(totals[x.response]||0)+Number(x.total));
+ el.innerHTML=Object.entries(totals).map(x=>'<p><strong>'+esc(x[0])+'</strong> — '+x[1]+' réponse(s)</p>').join('');
+}
+async function loadIdeas(){const el=document.getElementById('approvedIdeas');if(!db){el.textContent='En attente du raccordement Supabase.';return;}
+ const {data,error}=await db.rpc('get_public_approved_ideas');if(error||!data){el.textContent='Contributions momentanément indisponibles.';return;}
+ if(!data.length){el.textContent='Aucune idée publiée pour le moment.';return;}
+ el.innerHTML=data.map(x=>'<article><strong>'+esc(x.topic)+'</strong><p>'+esc(x.message)+'</p></article>').join('');
+}
 const answers=[
-{keys:['18 proposition','liste','programme'],html:'Le site présente 18 fiches : <a href="programme-integral.html">le dossier des propositions</a>. Les thèmes couvrent notamment l’Europe à quatre, sécurité et justice, énergie, environnement, jeunesse, retraites, monnaie et salaires, VIe République, recherche humain-IA, budget, éducation, agriculture, santé et défense.'},
-{keys:['éducation','parcoursup','étudiant','université'],html:'La proposition P15 porte sur l’éducation, l’orientation et la reconquête des territoires. Le site mentionne notamment le passeport étudiant, les admissions anticipées, les bourses, les campus, le sport et l’implication des parents. <a href="propositions/15.html">Lire la fiche P15</a>.'},
-{keys:['agriculture','agricole','fermier','élevage'],html:'La proposition P16 porte sur l’agriculture, l’élevage et la souveraineté alimentaire : revenu agricole, production française, recherche, laboratoires, ingénierie et exportations. Le budget indique une enveloppe de travail à préciser, pas un financement acquis. <a href="propositions/16.html">Lire P16</a> · <a href="budget.html">Voir le budget</a>.'},
-{keys:['budget','financement','coût','recette'],html:'La page budget présente des fourchettes de travail, des dépenses non chiffrées et une méthode de consolidation. Elle précise que les montants ne sont pas un budget voté et que les recettes hypothétiques ne sont pas considérées comme acquises. <a href="budget.html">Consulter le budget et ses réserves</a>.'},
-{keys:['république','institutions','sixième','vie politique'],html:'La proposition P10 est consacrée à la VIe République et à des institutions responsables et contrôlables. Pour le détail, <a href="propositions/10.html">lire la fiche P10</a>.'},
-{keys:['santé','hôpital','urgence'],html:'La proposition P17 vise la santé, les urgences et l’hôpital, avec un renforcement des équipes, de la formation et des capacités hospitalières. <a href="propositions/17.html">Lire P17</a>.'},
-{keys:['baromètre','sondage','vote','réponse'],html:'Le baromètre est une consultation exploratoire non représentative. Dans cette version, la réponse est préparée dans votre messagerie ; elle n’est pas comptabilisée automatiquement et aucun résultat statistique n’est publié.'},
-{keys:['défense','armée','militaire'],html:'La proposition P18 traite de défense nationale et de souveraineté stratégique : armées, industrie, recherche, cyberdéfense, formation et spatial. Son chiffrage est signalé comme non consolidé. <a href="propositions/18.html">Lire P18</a>.'},
-{keys:['qui êtes','candidature','invisibles','démarche'],html:'Les Invisibles présentent une démarche citoyenne qui veut ouvrir un espace de parole, de propositions et de contradiction. <a href="index.html#demarche">Lire la démarche</a>.'}
+{keys:['éducation','parcoursup'],html:'P15 traite de l’éducation et de l’orientation. <a href="propositions/15.html">Lire P15</a>.'},
+{keys:['agriculture','agricole'],html:'P16 traite de l’agriculture et de la souveraineté alimentaire. <a href="propositions/16.html">Lire P16</a>.'},
+{keys:['budget','financement'],html:'Les montants sont des fourchettes de travail, pas un budget voté. <a href="budget.html">Voir le budget</a>.'},
+{keys:['république','institutions'],html:'P10 traite de la VIe République. <a href="propositions/10.html">Lire P10</a>.'},
+{keys:['santé','hôpital'],html:'P17 traite de la santé et de l’hôpital. <a href="propositions/17.html">Lire P17</a>.'},
+{keys:['défense','armée'],html:'P18 traite de défense et de souveraineté stratégique. <a href="propositions/18.html">Lire P18</a>.'},
+{keys:['18 proposition','programme'],html:'Consultez <a href="programme-integral.html">le programme intégral</a>.'}
 ];
-function ask(q){const t=q.toLocaleLowerCase('fr');const found=answers.find(a=>a.keys.some(k=>t.includes(k)));document.getElementById('answer').innerHTML=found?found.html:'Je ne trouve pas de réponse suffisamment précise dans les textes consultés. Je préfère ne pas inventer. Vous pouvez consulter <a href="programme-integral.html">les propositions</a> ou <a href="mailto:'+recipient+'">écrire à l’équipe</a>.'}
+function ask(q){const a=answers.find(x=>x.keys.some(k=>q.toLocaleLowerCase('fr').includes(k)));document.getElementById('answer').innerHTML=a?a.html:'Je ne trouve pas de réponse assez précise dans les textes. Consultez le programme intégral ou contactez l’équipe.';}
 document.getElementById('ask').addEventListener('click',()=>ask(document.getElementById('question').value));
 document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('question').value=b.dataset.q;ask(b.dataset.q)}));
+loadCounts();loadIdeas();
 </script></body></html>
