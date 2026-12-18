@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Administration — Les Invisibles</title>
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#151412;--ink:#eee9df;--muted:#b9b0a1;--gold:#c5a66a;--line:#40382b;--red:#d98282;--green:#9dc49b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,serif}
+main{max-width:1000px;margin:6vh auto;padding:24px}h1,h2{font-weight:normal}h1{font-size:clamp(30px,5vw,48px);margin:8px 0}h2{font-size:26px}
+.kicker{font:11px Arial,sans-serif;letter-spacing:.25em;text-transform:uppercase;color:var(--gold)}
+.panel{background:var(--panel);border:1px solid var(--line);padding:22px;margin:20px 0}
+label{display:block;color:var(--muted);margin:12px 0 5px}input{width:100%;padding:12px;background:#090909;border:1px solid var(--line);color:var(--ink);font:16px Arial}
+button{border:1px solid var(--gold);background:transparent;color:var(--ink);padding:10px 15px;cursor:pointer;margin:8px 6px 8px 0}
+button.primary{background:var(--gold);color:#17130d;font-weight:bold}button.reject{border-color:var(--red);color:var(--red)}
+button:disabled{opacity:.5;cursor:wait}.muted{color:var(--muted);font-size:14px}.status{padding:12px;border-left:2px solid var(--gold);background:#101010;white-space:pre-wrap}
+.item{border-top:1px solid var(--line);padding:18px 0}.item p{white-space:pre-wrap;overflow-wrap:anywhere}.meta{color:var(--muted);font:12px Arial,sans-serif}
+[hidden]{display:none!important}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+a{color:var(--gold)}.actions{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+</head>
+<body><main>
+<div class="kicker">Les Invisibles · Espace privé</div>
+<div class="top"><h1>Modération citoyenne</h1><a href="index.html">Retour au site</a></div>
+<p class="muted">Accès réservé aux comptes dont les métadonnées privées contiennent le rôle admin.</p>
+<div id="message" class="status" role="status" aria-live="polite">Initialisation…</div>
+<section id="login" class="panel" hidden>
+<h2>Connexion administrateur</h2>
+<form id="loginForm">
+<label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required>
+<button class="primary" type="submit">Se connecter</button>
+</form>
+<p class="muted">Le compte doit être créé dans Supabase Auth et recevoir le rôle admin dans app_metadata. Aucun compte public ne peut s'attribuer ce rôle depuis cette page.</p>
+</section>
+<section id="dashboard" hidden>
+<div class="top"><h2>Contributions en attente</h2><button id="refresh" type="button">Actualiser</button></div>
+<div id="items" class="panel"><p class="muted">Chargement…</p></div>
+<button id="logout" type="button">Se déconnecter</button>
+</section>
+</main>
+<script>
+(() => {
+  const cfg = window.LES_INVISIBLES_SUPABASE || {};
+  const message = document.getElementById('message');
+  const login = document.getElementById('login');
+  const dashboard = document.getElementById('dashboard');
+  const items = document.getElementById('items');
+  const ready = !!(window.supabase && cfg.url && cfg.anonKey &&
+    cfg.anonKey !== 'REMPLACER_PAR_LA_CLE_PUBLIQUE_SUPABASE');
+  if (!ready) {
+    message.textContent = 'Configuration Supabase absente ou incomplète. Aucun accès ne peut être ouvert.';
+    return;
+  }
+  const db = window.supabase.createClient(cfg.url, cfg.anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+
+  function showStatus(text) { message.textContent = text; }
+  function showLoggedOut() { login.hidden = false; dashboard.hidden = true; }
+  function showLoggedIn() { login.hidden = true; dashboard.hidden = false; }
+  function element(tag, className, value) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value !== undefined) node.textContent = value;
+    return node;
+  }
+
+  async function checkSession() {
+    const { data, error } = await db.auth.getSession();
+    if (error) { showStatus('Impossible de vérifier la session.'); showLoggedOut(); return; }
+    await applyUser(data.session && data.session.user);
+  }
+  async function applyUser(user) {
+    if (!user) {
+      showLoggedOut();
+      showStatus('Connectez-vous avec un compte administrateur.');
+      return;
+    }
+    if (user.app_metadata && user.app_metadata.role === 'admin') {
+      showLoggedIn();
+      showStatus('Session administrateur active.');
+      await loadPending();
+    } else {
+      await db.auth.signOut();
+      showLoggedOut();
+      showStatus('Accès refusé : ce compte ne possède pas le rôle administrateur.');
+    }
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    showStatus('Authentification en cours…');
+    const { data, error } = await db.auth.signInWithPassword({
+      email: document.getElementById('email').value.trim(),
+      password: document.getElementById('password').value
+    });
+    button.disabled = false;
+    if (error) { showStatus('Connexion impossible. Vérifiez vos identifiants ou contactez le responsable du projet.'); return; }
+    await applyUser(data.user);
+  });
+
+  async function loadPending() {
+    items.replaceChildren(element('p','muted','Chargement des contributions…'));
+    const { data, error } = await db.from('citizen_contributions')
+      .select('id, contribution_type, topic, response, message, created_at, moderation_status')
+      .eq('moderation_status','pending')
+      .order('created_at',{ascending:false})
+      .limit(100);
+    if (error) {
+      items.replaceChildren(element('p','muted','Lecture refusée par Supabase. Vérifiez le rôle app_metadata.role=admin et les politiques RLS.'));
+      return;
+    }
+    if (!data || !data.length) {
+      items.replaceChildren(element('p','muted','Aucune contribution en attente.'));
+      return;
+    }
+    items.replaceChildren();
+    data.forEach(row => {
+      const article = element('article','item');
+      article.append(element('div','meta',
+        (row.contribution_type === 'barometer' ? 'BAROMÈTRE' : 'IDÉE') + ' · ' +
+        new Date(row.created_at).toLocaleString('fr-FR')));
+      article.append(element('h3','',row.topic || 'Sans sujet'));
+      if (row.response) article.append(element('p','', 'Réponse : ' + row.response));
+      if (row.message) article.append(element('p','',row.message));
+      const actions = element('div','actions');
+      const approve = element('button','primary','Approuver');
+      const reject = element('button','reject','Refuser');
+      approve.type = reject.type = 'button';
+      approve.addEventListener('click', () => moderate(row.id,'approved',approve,reject));
+      reject.addEventListener('click', () => moderate(row.id,'rejected',approve,reject));
+      actions.append(approve,reject);
+      article.append(actions);
+      items.append(article);
+    });
+  }
+
+  async function moderate(id, status, approve, reject) {
+    approve.disabled = reject.disabled = true;
+    const { error } = await db.from('citizen_contributions')
+      .update({moderation_status:status})
+      .eq('id',id)
+      .eq('moderation_status','pending');
+    if (error) {
+      approve.disabled = reject.disabled = false;
+      showStatus('La décision n’a pas été enregistrée. Vérifiez les permissions RLS.');
+      return;
+    }
+    showStatus(status === 'approved' ? 'Contribution approuvée.' : 'Contribution refusée.');
+    await loadPending();
+  }
+
+  document.getElementById('refresh').addEventListener('click',loadPending);
+  document.getElementById('logout').addEventListener('click',async () => {
+    await db.auth.signOut();
+    showLoggedOut();
+    showStatus('Vous êtes déconnecté.');
+  });
+  db.auth.onAuthStateChange((_event, session) => {
+    // Ne pas lancer d'appel Supabase dans le callback synchrone d'auth.
+    if (!session) { showLoggedOut(); showStatus('Session terminée.'); }
+  });
+  checkSession();
+})();
+</script>
+</body></html>
