@@ -2,6 +2,24 @@
 -- Migration additive : ne modifie pas la migration initiale.
 -- À exécuter dans Supabase SQL Editor après vérification de la migration initiale.
 
+-- Le formulaire du baromètre permet un commentaire facultatif ; la contrainte
+-- initiale interdisait ce commentaire alors que le navigateur l'envoyait.
+alter table public.citizen_contributions
+  drop constraint if exists citizen_contributions_payload_check;
+
+alter table public.citizen_contributions
+  add constraint citizen_contributions_payload_check check (
+    (contribution_type = 'barometer'
+      and response is not null
+      and char_length(response) between 1 and 300
+      and (message is null or char_length(message) <= 1000))
+    or
+    (contribution_type = 'idea'
+      and message is not null
+      and char_length(message) between 10 and 5000
+      and response is null)
+  );
+
 create or replace function public.get_public_barometer_counts()
 returns table (response text, total bigint)
 language sql
